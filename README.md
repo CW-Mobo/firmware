@@ -1,142 +1,84 @@
 # Firmware
 
-> Firmware responsável pelo controle do braço mecânico e dos componentes eletrônicos do Projeto Mobo.
+Firmware para as placas responsáveis pelo movimento do robô e pela captura de imagens. O movimento e a câmera usam placas ESP32 separadas e devem ser gravados individualmente.
 
-![Status](https://img.shields.io/badge/status-em%20desenvolvimento-yellow)
-![C%2B%2B](https://img.shields.io/badge/C%2B%2B-00599C?logo=cplusplus)
-![ESP](https://img.shields.io/badge/ESP-000000?logo=espressif)
-
----
-
-## 📋 Sobre
-
-O **Mobo Firmware** é responsável pelo controle dos componentes eletrônicos do braço mecânico utilizado no Projeto Mobo.
-
-O firmware executa os comandos recebidos pelo sistema e controla os atuadores do braço, permitindo movimentação e acionamento da garra para auxiliar no processo automatizado de colheita da lichia.
-
----
-
-## ✨ Funcionalidades
-
-* 🤖 Controle dos movimentos do braço mecânico
-* 🦾 Controle da garra automatizada
-* ⚙️ Controle dos servomotores
-* 📡 Comunicação com os demais componentes do sistema
-* 🎮 Recebimento de comandos para movimentação
-* 🔄 Controle da sequência de movimentos do braço
-
----
-
-## 🛠️ Tecnologias
-
-* **C++** — desenvolvimento do firmware
-* **ESP** — microcontrolador utilizado no sistema
-* **Servomotores** — movimentação dos eixos e da garra
-* **Arduino Framework** — desenvolvimento e comunicação com o hardware
-
----
-
-## 🏗️ Arquitetura
+## Estrutura
 
 ```text
 firmware/
-├── .gitignore
-├── bracoEsteira.ino
+├── movement/
+│   ├── movement.ino
+│   ├── config.h
+│   ├── comunicacao.cpp / comunicacao.h
+│   ├── comandos.cpp / comandos.h
+│   ├── motores.cpp / motores.h
+│   └── servos.cpp / servos.h
+├── camera/
+│   ├── camera.ino
+│   ├── board_config.h
+│   ├── camera_pins.h
+│   ├── app_httpd.cpp
+│   ├── camera_index.h
+│   └── partitions.csv
 ├── LICENSE
 └── README.md
 ```
 
----
+## Requisitos
 
-## 🚀 Como Rodar Localmente
+- Arduino IDE 2.x.
+- Pacote **ESP32 by Espressif Systems** instalado pelo Gerenciador de Placas.
+- Biblioteca **WiFiManager**, de tzapu.
+- Para `movement/`: **WebSockets**, de Markus Sattler/Links2004; **ArduinoJson 7**; e **Adafruit PWM Servo Driver Library**.
+- Para `camera/`: `esp_camera` já acompanha o pacote ESP32.
 
-### Pré-requisitos
+## Placa de movimento
 
-Antes de começar, instale:
+O sketch `movement/movement.ino` controla os motores e cinco servos. Os módulos `.cpp` e `.h` da mesma pasta fazem parte do sketch; mantenha-os juntos.
 
-* [Node.js](https://nodejs.org/) v20 LTS ou superior
-* [Git](https://git-scm.com/)
-* [Expo Go](https://expo.dev/go/) no dispositivo, caso utilize um dispositivo físico
+### Gravar
 
-### 1. Clonar o Repositório
+1. Abra `firmware/movement/movement.ino` no Arduino IDE.
+2. Selecione a placa ESP32 correspondente à placa de movimento e a porta serial correta.
+3. Clique em **Carregar** e abra o Monitor Serial em **115200 baud**.
+4. Na primeira inicialização, conecte-se à rede `MOBO-CONTROLE`, senha `Mobo2026`. No portal, escolha a rede Wi-Fi local de 2,4 GHz. O Serial exibirá o IP da placa.
 
-```bash
-git clone https://github.com/CW-Mobo/mobile.git
-cd mobile
-```
+Para reconfigurar a rede salva, envie `w` pelo Monitor Serial. A placa reinicia e abre novamente o portal `MOBO-CONTROLE`.
 
-### 2. Instalar Dependências
+### Comunicação e segurança
 
-```bash
-npm install
-```
+A placa recebe mensagens JSON por WebSocket na porta `81`. O formato é `{"command":"nome_do_comando"}`. O endereço é mostrado no Monitor Serial; o nome mDNS, quando disponível, é `mobo-controle.local`.
 
-### 3. Configurar Variáveis de Ambiente
+Se não receber comandos por 400 ms, a placa para os motores e os servos. O intervalo de atualização dos servos é 20 ms.
 
-Crie um arquivo `.env` baseado no `.env.example` disponível no repositório.
+`MODO_SIMULACAO` começa como `true` em `movement/config.h`, então os atuadores não são acionados. Só altere para `false` depois de conferir a alimentação e as conexões elétricas. O mapeamento configurado é:
 
-> Para execução local, utilize as configurações disponíveis no `.env.example`.
+- Driver MX1508: `IN1=25`, `IN2=26`, `IN3=27`, `IN4=14`.
+- PCA9685: `SDA=21`, `SCL=22`, endereço `0x40`, servos nos canais `0–4`.
 
-### 4. Executar o Projeto
+## Câmera
 
-```bash
-npx expo start
-```
+O sketch `camera/camera.ino` é destinado à ESP32-CAM AI Thinker. A configuração da placa fica em `camera/board_config.h`; deixe somente `CAMERA_MODEL_AI_THINKER` habilitado. A placa precisa estar com PSRAM ativa e usar uma partição com pelo menos 3 MB para o aplicativo.
 
-Após iniciar o Expo, será exibido um QR Code no terminal.
+### Gravar e configurar
 
-* **Android:** escaneie o QR Code utilizando o Expo Go.
-* **iOS:** escaneie o QR Code utilizando a câmera do dispositivo.
-* **Emulador:** utilize as opções disponibilizadas pelo Expo para abrir o projeto no emulador configurado.
+1. Abra `firmware/camera/camera.ino` no Arduino IDE.
+2. Selecione **AI Thinker ESP32-CAM**, habilite a PSRAM e escolha uma partição de aplicativo com pelo menos 3 MB.
+3. Selecione a porta serial da ESP32-CAM e clique em **Carregar**. Se o adaptador exigir modo de gravação, use o procedimento indicado para ele; em algumas placas é necessário manter GPIO 0 ligado ao GND durante a gravação e reiniciar a placa.
+4. Abra o Monitor Serial em **115200 baud** e reinicie a câmera.
+5. Se não houver uma rede salva ou a conexão falhar, conecte-se a `MOBO-SETUP`, senha `MoboCam2026`, e abra `http://192.168.4.1`. Escolha a rede Wi-Fi local de 2,4 GHz.
+6. Depois da conexão, anote o IP informado no Serial.
 
-> ⚠️ A API precisa estar em execução para que as funcionalidades que dependem dos dados do sistema funcionem corretamente.
+O ponto de acesso `MOBO-SETUP` é usado para a configuração inicial e normalmente desaparece quando a câmera entra na rede escolhida. Para apagar a rede salva, descomente temporariamente `wm.resetSettings()` no sketch, grave e reinicie uma vez; depois comente a linha novamente e grave o firmware normal.
 
-> 💡 O Mobile está configurado para consumir a API do Mobo. Caso a URL ou porta da API seja alterada, ajuste a configuração correspondente no aplicativo.
+### Endereços da câmera
 
----
+- Captura JPEG: `http://<IP>/capture` na porta `80`.
+- Vídeo MJPEG: `http://<IP>:81/stream`.
+- Página de controle da câmera: `http://<IP>`.
 
-## 📱 Desenvolvimento
+O endereço IP é mais confiável que mDNS; se a mensagem `[MDNS] Falha ao iniciar descoberta` aparecer, ainda é possível acessar a câmera pelo IP.
 
-Para executar diretamente em uma plataforma específica:
+## Licença
 
-```bash
-npx expo start --android
-```
-
-```bash
-npx expo start --ios
-```
-
-> A execução no iOS requer um ambiente compatível com o desenvolvimento para a plataforma.
-
----
-
-## 📦 Build
-
-Os builds da aplicação podem ser realizados utilizando as ferramentas do Expo.
-
-```bash
-npx expo export
-```
-
----
-
-## 🌐 API
-
-O aplicativo utiliza a **Mobo API** para autenticação, consulta e gerenciamento dos dados do sistema.
-
-**API local:**
-
-```text
-http://localhost:5000
-```
-
-> Em dispositivos físicos, `localhost` normalmente se refere ao próprio dispositivo. Para acessar uma API executando no computador, utilize o endereço IP local da máquina na configuração do aplicativo.
-
----
-
-## 📄 Licença
-
-Este projeto está sob a licença MIT.
-
-Consulte o arquivo LICENSE para mais informações.
+Este projeto está sob a licença MIT. Consulte o arquivo `LICENSE` para mais informações.
